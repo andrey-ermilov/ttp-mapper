@@ -1,0 +1,42 @@
+services:
+  init-data:
+    build: ./init
+    env_file:
+      - .env
+    volumes:
+      - shared_data:/shared
+    restart: "no"
+
+  llama-server:
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: llama-server
+    ports:
+      - "8000:8000"
+    volumes:
+      - shared_data:/shared
+    command: >
+      -m /shared/models/llm_model/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+      --port 8000
+      --ctx-size ${N_CTX}
+      --threads ${N_THREADS}
+      --batch-size ${BATCH}
+    
+  app:
+    build: ./rag
+    container_name: mitre-app
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    volumes:
+      - shared_data:/shared
+    depends_on:
+      llama-server:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  shared_data:
